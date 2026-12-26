@@ -49,49 +49,45 @@ export function anonymizeMedicalText(text, sovereignInfo = {}) {
 
   // 2. Mask Common Patient Name Headers (e.g. "Patient Name: Jane Doe", "Pt: John Smith")
   const patientHeaderRegex = /(?:Patient(?:\s+Name)?|Pt(?:\s+Name)?|Name)\s*[:\-]\s*([A-Za-z\s.]+?)(?=\s*[\(\n,]|\s+Age|\s+Sex|\s+Gender|\s+MRN|\s+DOB|\s+Phone|\s+Email|$)/gi;
-  if (patientHeaderRegex.test(anonymized)) {
-    anonymized = anonymized.replace(patientHeaderRegex, (match, captured) => {
-      if (captured && captured.trim().length > 1 && !captured.includes('[PATIENT_NAME]')) {
-        maskedFields.push('patient_header');
-        return match.replace(captured.trim(), '[PATIENT_NAME]');
-      }
-      return match;
-    });
-  }
+  anonymized = anonymized.replace(patientHeaderRegex, (match, captured) => {
+    if (captured && captured.trim().length > 1 && !captured.includes('[PATIENT_NAME]')) {
+      if (!maskedFields.includes('patient_header')) maskedFields.push('patient_header');
+      return match.replace(captured.trim(), '[PATIENT_NAME]');
+    }
+    return match;
+  });
 
   // 3. Mask Phone Numbers (US, International, and local formats)
   const phoneRegex = /\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g;
-  if (phoneRegex.test(anonymized)) {
+  if (anonymized.match(phoneRegex)) {
     anonymized = anonymized.replace(phoneRegex, '[PHONE_MASKED]');
     maskedFields.push('phone');
   }
 
   // 4. Mask Email Addresses
-  const emailRegex = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g;
-  if (emailRegex.test(anonymized)) {
+  const emailRegex = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+  if (anonymized.match(emailRegex)) {
     anonymized = anonymized.replace(emailRegex, '[EMAIL_MASKED]');
     maskedFields.push('email');
   }
 
   // 5. Mask National / Medical Identifiers (SSN, MRN, UHID, Aadhaar, Passport)
   const idRegex = /\b(?:MRN|SSN|UHID|Aadhaar|National\s*ID|Record\s*#|Patient\s*ID)\s*[:#\-]?\s*([A-Za-z0-9\-]{4,})\b/gi;
-  if (idRegex.test(anonymized)) {
-    anonymized = anonymized.replace(idRegex, (match, captured) => {
-      maskedFields.push('identifier');
-      return match.replace(captured, '[ID_MASKED]');
-    });
-  }
+  anonymized = anonymized.replace(idRegex, (match, captured) => {
+    if (!maskedFields.includes('identifier')) maskedFields.push('identifier');
+    return match.replace(captured, '[ID_MASKED]');
+  });
 
   // 6. Mask Exact Dates of Birth (DOB) while retaining clinical age
   const dobRegex = /\b(?:DOB|Date\s*of\s*Birth)\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})\b/gi;
-  if (dobRegex.test(anonymized)) {
+  if (anonymized.match(dobRegex)) {
     anonymized = anonymized.replace(dobRegex, 'DOB: [DOB_MASKED]');
     maskedFields.push('date_of_birth');
   }
 
   // 7. Mask Street Addresses & P.O. Boxes
   const addressRegex = /\b\d{1,5}\s+[A-Za-z0-9\s.,]{3,30}\s+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct|Circle|Cir|Way)\b/gi;
-  if (addressRegex.test(anonymized)) {
+  if (anonymized.match(addressRegex)) {
     anonymized = anonymized.replace(addressRegex, '[ADDRESS_MASKED]');
     maskedFields.push('street_address');
   }
